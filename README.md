@@ -1,5 +1,7 @@
 # lwojcik.msmtp
 
+[![CircleCI](https://dl.circleci.com/status-badge/img/circleci/V1dwBRtheV4cbV1fcyMadH/SwtGprbZqrHWVZP4jMofPV/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/circleci/V1dwBRtheV4cbV1fcyMadH/SwtGprbZqrHWVZP4jMofPV/tree/main)
+
 Sends a Debian server's mail through an SMTP relay with [msmtp](https://marlam.de/msmtp/). The `sendmail` and `mail` commands work afterwards, so cron, unattended-upgrades and your scripts can send mail. The server does not receive mail.
 
 Supported and tested: Debian 13 (trixie), ansible-core 2.21 or newer.
