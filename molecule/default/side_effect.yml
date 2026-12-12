@@ -175,3 +175,39 @@
           - refused_9 | default(false)
           - refused_10 | default(false)
           - refused_11 | default(false)
+
+- name: Fail a test mail that cannot be sent
+  hosts: all
+  gather_facts: false
+  vars_files: [vars/main.yml]
+  tasks:
+    - name: Try a wrong password
+      block:
+        - name: Use a wrong password
+          ansible.builtin.include_role:
+            name: lwojcik.msmtp
+          vars:
+            msmtp_password: wrong-password
+      rescue:
+        - name: Note the failure
+          ansible.builtin.set_fact:
+            first_failure: "{{ ansible_failed_result.msg }}"
+
+    - name: Try the same wrong password again
+      block:
+        - name: Use the wrong password again
+          ansible.builtin.include_role:
+            name: lwojcik.msmtp
+          vars:
+            msmtp_password: wrong-password
+      rescue:
+        - name: Note the second failure
+          ansible.builtin.set_fact:
+            second_failure: "{{ ansible_failed_result.msg }}"
+
+    - name: Assert that both runs said why
+      ansible.builtin.assert:
+        that:
+          - "'could not be sent' in first_failure"
+          - "'could not be sent' in second_failure"
+          - "'wrong-password' not in first_failure"
