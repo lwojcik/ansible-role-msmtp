@@ -1,0 +1,27 @@
+---
+- name: Check the settings
+  ansible.builtin.assert:
+    that:
+      - msmtp_host is match('^[A-Za-z0-9_.:-]+$')
+      - msmtp_port | int > 0
+      - msmtp_port | int < 65536
+      - msmtp_from is match('^[^@\\s<>"]+@[^@\\s<>"]+$')
+      - msmtp_user is not search('[\\n"]')
+      - msmtp_password is not search('[\\n]')
+      - msmtp_user | length == 0 or msmtp_password | length > 0
+      - msmtp_group | length == 0 or msmtp_group is match('^[a-z_][a-z0-9_-]*$')
+      - msmtp_user | length == 0 or msmtp_tls != 'off'
+      - msmtp_aliases.keys() | reject('match', '^[A-Za-z0-9_.+-]+$') | list | length == 0
+      - msmtp_aliases.values() | map('string') | reject('match', '^[^\\s]+(, *[^\\s]+)*$') | list | length == 0
+      - msmtp_sendmail | bool or not msmtp_mailx | bool
+      - msmtp_tls_trust_file is match('^/\\S+$')
+      - msmtp_log in ['', 'syslog'] or msmtp_log is match('^/\\S+$')
+      - msmtp_test_to | length == 0 or msmtp_test_to is match('^[^\\s<>"-][^\\s<>"]*$')
+    fail_msg: >-
+      msmtp_host is a host name or address; msmtp_from is one address; msmtp_user holds no double
+      quote or line break and needs a password; a login needs msmtp_tls starttls or tls;
+      msmtp_password holds no line break; msmtp_group is a group name; msmtp_aliases maps plain names to addresses; msmtp_mailx
+      needs msmtp_sendmail; msmtp_tls_trust_file and a log file are absolute paths; msmtp_test_to is
+      one address or name.
+    quiet: true
+  no_log: true

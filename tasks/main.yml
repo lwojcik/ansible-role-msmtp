@@ -1,0 +1,59 @@
+---
+- name: Send mail with msmtp
+  when: msmtp_enabled | bool
+  block:
+    - name: Gather the facts needed to check the system
+      ansible.builtin.setup:
+        gather_subset: [min]
+      when: ansible_facts.os_family is not defined
+
+    - name: Check that this is a Debian system
+      ansible.builtin.assert:
+        that: ansible_facts.os_family == 'Debian'
+        fail_msg: This role supports Debian only.
+        quiet: true
+
+    - name: Check the settings
+      ansible.builtin.include_tasks: check.yml
+
+    # Without recommendations, so that bsd-mailx does not bring a second mail server with it.
+    - name: Install msmtp
+      ansible.builtin.apt:
+        name: >-
+          {{ ['msmtp', 'ca-certificates']
+             + (['msmtp-mta'] if msmtp_sendmail | bool else [])
+             + (['bsd-mailx'] if msmtp_mailx | bool else []) }}
+        state: present
+        install_recommends: false
+
+    - name: Write the aliases
+      ansible.builtin.copy:
+        dest: /etc/aliases
+        content: |
+          # Managed by Ansible
+          {% for name, address in msmtp_aliases.items() %}
+          {{ name }}: {{ address }}
+          {% endfor %}
+        owner: root
+        group: root
+        mode: "0644"
+      when: msmtp_aliases | length > 0
+
+    - name: Make sure the group that may send mail exists
+      ansible.builtin.group:
+        name: "{{ msmtp_group }}"
+        system: true
+      when: msmtp_group | length > 0
+
+    - name: Write the msmtp configuration
+      ansible.builtin.template:
+        src: msmtprc.j2
+        dest: /etc/msmtprc
+        owner: root
+        group: "{{ msmtp_group or 'root' }}"
+        mode: "{{ '0640' if msmtp_group | length > 0 else '0600' }}"
+      no_log: true
+
+    - name: Test the settings
+      ansible.builtin.include_tasks: test.yml
+      when: msmtp_test_to | length > 0

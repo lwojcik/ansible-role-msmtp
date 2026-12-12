@@ -1,0 +1,30 @@
+# Managed by Ansible. Holds the SMTP password: keep it unreadable to others.
+defaults
+{% if msmtp_tls == 'off' %}
+tls off
+{% else %}
+tls on
+tls_starttls {{ 'on' if msmtp_tls == 'starttls' else 'off' }}
+tls_trust_file {{ msmtp_tls_trust_file }}
+{% endif %}
+timeout 60
+{% if msmtp_log == 'syslog' %}
+syslog on
+{% elif msmtp_log | length > 0 %}
+logfile {{ msmtp_log }}
+{% endif %}
+{% if msmtp_aliases | length > 0 %}
+aliases /etc/aliases
+{% endif %}
+
+account default
+host {{ msmtp_host }}
+port {{ msmtp_port }}
+from {{ msmtp_from }}
+{% if msmtp_user | length > 0 %}
+auth on
+user "{{ msmtp_user }}"
+password "{{ msmtp_password }}"
+{% else %}
+auth off
+{% endif %}

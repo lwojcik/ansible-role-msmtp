@@ -1,0 +1,170 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  vars_files: [vars/main.yml]
+  tasks:
+    - name: Send mail the ways programs do
+      ansible.builtin.command:
+        argv: "{{ item.argv }}"
+        stdin: "{{ item.stdin }}"
+      loop:
+        - {argv: [mail, -s, From the mail command, root], stdin: hello}
+        - {argv: [/usr/sbin/sendmail, nobody], stdin: "Subject: From sendmail\n\nhello"}
+      changed_when: true
+
+    - name: Read what the relay got, and the configuration's mode
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - cat /var/log/mock-smtp.log
+        - stat -c '%a %U' /etc/msmtprc
+      register: state
+      changed_when: false
+
+    - name: Collect the messages
+      ansible.builtin.set_fact:
+        messages: "{{ state.results[0].stdout_lines | map('from_json') | list }}"
+
+    - name: Assert that the test mail and both commands arrived, encrypted and with the login
+      ansible.builtin.assert:
+        that:
+          - state.results[1].stdout == '600 root'
+          - messages | length == 3
+          - messages | selectattr('tls') | list | length == 3
+          - messages | selectattr('user', 'eq', 'alerts') | list | length == 3
+          - messages | selectattr('from', 'eq', 'server@example.com') | list | length == 3
+          - messages[0].to == ['admin@example.com']
+          - "'Subject: Mail is set up on' in messages[0].data"
+          - "'From: server@example.com' in messages[0].data"
+          - messages[1].to == ['admin@example.com']
+          - "'Subject: From the mail command' in messages[1].data"
+          - messages[2].to == ['others@example.com']
+
+    - name: Try a wrong password
+      block:
+        - name: Use a wrong password
+          ansible.builtin.include_role:
+            name: lwojcik.msmtp
+          vars:
+            msmtp_password: wrong-password
+      rescue:
+        - name: Note the failure
+          ansible.builtin.set_fact:
+            first_failure: "{{ ansible_failed_result.msg }}"
+
+    - name: Try the same wrong password again
+      block:
+        - name: Use the wrong password again
+          ansible.builtin.include_role:
+            name: lwojcik.msmtp
+          vars:
+            msmtp_password: wrong-password
+      rescue:
+        - name: Note the second failure
+          ansible.builtin.set_fact:
+            second_failure: "{{ ansible_failed_result.msg }}"
+
+    - name: Assert that both runs said why
+      ansible.builtin.assert:
+        that:
+          - "'could not be sent' in first_failure"
+          - "'could not be sent' in second_failure"
+          - "'wrong-password' not in first_failure"
+
+    - name: Use TLS from the start
+      ansible.builtin.include_role:
+        name: lwojcik.msmtp
+      vars:
+        msmtp_tls: tls
+        msmtp_port: 4650
+
+    - name: Read what the relay got by then
+      ansible.builtin.command: cat /var/log/mock-smtp.log
+      register: after_tls
+      changed_when: false
+
+    - name: Assert that a new test mail arrived
+      ansible.builtin.assert:
+        that:
+          - after_tls.stdout_lines | length == 4
+          - (after_tls.stdout_lines[3] | from_json).tls
+
+    - name: Send without a login, encryption, aliases or a test mail
+      ansible.builtin.include_role:
+        name: lwojcik.msmtp
+      vars:
+        msmtp_tls: "off"
+        msmtp_user: ""
+        msmtp_password: ""
+        msmtp_aliases: {}
+        msmtp_test_to: ""
+        msmtp_log: /var/log/msmtp.log
+
+    - name: Send one more
+      ansible.builtin.command:
+        argv: [mail, -s, Plain, someone@example.com]
+        stdin: hello
+      changed_when: true
+
+    - name: Read the relay's and msmtp's logs, and the configuration
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - tail -n 1 /var/log/mock-smtp.log
+        - cat /var/log/msmtp.log
+        - cat /etc/msmtprc
+      register: plain
+      changed_when: false
+
+    - name: Assert that it went out in the clear and was logged to the file
+      ansible.builtin.assert:
+        that:
+          - not (plain.results[0].stdout | from_json).tls
+          - (plain.results[0].stdout | from_json).user is none
+          - "'recipients=someone@example.com' in plain.results[1].stdout"
+          - plain.results[2].stdout is not search('(?m)^password')
+          - "'aliases' not in plain.results[2].stdout"
+
+    - name: Let a group send mail
+      ansible.builtin.include_role:
+        name: lwojcik.msmtp
+      vars:
+        msmtp_group: mailers
+
+    - name: Make a user in the group and one outside it
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        groups: "{{ item.groups }}"
+      loop:
+        - {name: member, groups: [mailers]}
+        - {name: outsider, groups: []}
+
+    - name: Send as each of them
+      ansible.builtin.command:
+        argv: [runuser, -u, "{{ item }}", --, /usr/sbin/sendmail, "{{ item }}@example.com"]
+        stdin: "Subject: From a user\n\nhello"
+      loop: [member, outsider]
+      register: as_user
+      failed_when: false
+      changed_when: false
+
+    - name: Read the last message and the configuration's mode
+      ansible.builtin.command: "{{ item }}"
+      loop:
+        - tail -n 1 /var/log/mock-smtp.log
+        - stat -c '%a %U %G' /etc/msmtprc
+      register: grouped
+      changed_when: false
+
+    - name: Assert that only the member could send
+      ansible.builtin.assert:
+        that:
+          - as_user.results[0].rc == 0
+          - as_user.results[1].rc != 0
+          - (grouped.results[0].stdout | from_json).to == ['member@example.com']
+          - grouped.results[1].stdout == '640 root mailers'
+
+    - name: Turn the role off
+      ansible.builtin.include_role:
+        name: lwojcik.msmtp
+      vars:
+        msmtp_enabled: false

@@ -1,0 +1,37 @@
+---
+# false makes the role do nothing.
+msmtp_enabled: true
+
+# The SMTP server that sends the mail on. Required.
+# msmtp_host:
+msmtp_port: 587
+# starttls upgrades the connection (usually port 587), tls is encrypted from the start (usually
+# port 465), off sends in the clear and is only for a relay that needs no login.
+msmtp_tls: starttls
+# The login. An empty user sends without one.
+msmtp_user: ""
+msmtp_password: ""
+# By default only root can send mail, as only root can read the settings. Members of this group can
+# send too, and they can then also read the password. The role creates the group, not its members.
+msmtp_group: ""
+
+# The sender address. Required. Many providers only accept addresses you have verified with them.
+# msmtp_from:
+
+# Where mail for local names goes, written to /etc/aliases:
+#   {root: me@example.com, default: me@example.com}
+# "default" catches every local name that is not listed. Empty leaves /etc/aliases alone.
+msmtp_aliases: {}
+
+# msmtp-mta, which makes msmtp the system's /usr/sbin/sendmail (cron and other programs use it).
+msmtp_sendmail: true
+# bsd-mailx, which adds the mail command. It sends through sendmail.
+msmtp_mailx: true
+
+# The certificates the server's certificate is checked against.
+msmtp_tls_trust_file: /etc/ssl/certs/ca-certificates.crt
+# "syslog", the path of a log file, or empty for no log.
+msmtp_log: syslog
+
+# Send a test mail here whenever the settings change, and fail when it cannot be sent.
+msmtp_test_to: ""

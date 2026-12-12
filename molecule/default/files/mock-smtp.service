@@ -1,0 +1,8 @@
+[Unit]
+Description=Stand-in for an SMTP relay
+
+[Service]
+ExecStart=/usr/local/bin/mock-smtp.py
+
+[Install]
+WantedBy=multi-user.target

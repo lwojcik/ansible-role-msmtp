@@ -1,0 +1,38 @@
+---
+- name: Prepare
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Install what makes a certificate
+      ansible.builtin.apt:
+        name: openssl
+        state: present
+        update_cache: true
+        install_recommends: false
+
+    - name: Make the directory for the certificate
+      ansible.builtin.file:
+        path: /etc/mock-smtp
+        state: directory
+        mode: "0755"
+
+    - name: Make a certificate for the stand-in
+      ansible.builtin.command:
+        argv: [openssl, req, -x509, -newkey, "rsa:2048", -nodes, -days, "2", -subj, /CN=localhost,
+               -addext, "subjectAltName=DNS:localhost", -keyout, /etc/mock-smtp/key.pem, -out, /etc/mock-smtp/cert.pem]
+        creates: /etc/mock-smtp/cert.pem
+
+    - name: Install the stand-in for an SMTP relay
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - {src: mock-smtp.py, dest: /usr/local/bin/mock-smtp.py, mode: "0755"}
+        - {src: mock-smtp.service, dest: /etc/systemd/system/mock-smtp.service, mode: "0644"}
+
+    - name: Start it
+      ansible.builtin.systemd_service:
+        name: mock-smtp
+        state: started
+        daemon_reload: true

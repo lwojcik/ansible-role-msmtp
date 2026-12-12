@@ -1,0 +1,62 @@
+---
+argument_specs:
+  main:
+    short_description: Send mail through an SMTP relay with msmtp.
+    options:
+      msmtp_enabled:
+        type: bool
+        description: false makes the role do nothing.
+        default: true
+      msmtp_host:
+        type: str
+        description: The SMTP server that sends the mail on.
+        required: true
+      msmtp_port:
+        type: int
+        description: Its port.
+        default: 587
+      msmtp_tls:
+        type: str
+        description: starttls, tls (encrypted from the start) or off.
+        default: starttls
+        choices: [starttls, tls, "off"]
+      msmtp_user:
+        type: str
+        description: User of the login. Empty sends without a login.
+        default: ""
+      msmtp_password:
+        type: str
+        description: Password of the login. Kept in a file only root can read.
+        default: ""
+      msmtp_group:
+        type: str
+        description: Group whose members may also send mail, and read the password. Empty means only root.
+        default: ""
+      msmtp_from:
+        type: str
+        description: The sender address.
+        required: true
+      msmtp_aliases:
+        type: dict
+        description: Where mail for local names goes; "default" catches the rest. Empty leaves /etc/aliases alone.
+        default: {}
+      msmtp_sendmail:
+        type: bool
+        description: Make msmtp the system's sendmail.
+        default: true
+      msmtp_mailx:
+        type: bool
+        description: Install the mail command.
+        default: true
+      msmtp_tls_trust_file:
+        type: str
+        description: Certificates the server's certificate is checked against.
+        default: /etc/ssl/certs/ca-certificates.crt
+      msmtp_log:
+        type: str
+        description: syslog, the path of a log file, or empty for no log.
+        default: syslog
+      msmtp_test_to:
+        type: str
+        description: Send a test mail to this address when the settings change.
+        default: ""

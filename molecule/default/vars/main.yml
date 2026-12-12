@@ -1,0 +1,9 @@
+---
+msmtp_host: localhost
+msmtp_port: 2525
+msmtp_user: alerts
+msmtp_password: 'pass word#1"x'
+msmtp_from: server@example.com
+msmtp_tls_trust_file: /etc/mock-smtp/cert.pem
+msmtp_aliases: {root: admin@example.com, default: others@example.com}
+msmtp_test_to: admin@example.com

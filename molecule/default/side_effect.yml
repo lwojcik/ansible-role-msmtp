@@ -1,0 +1,177 @@
+---
+# Settings the role must refuse. tests/molecule.sh runs this outside the JUnit report, which would
+# list the role's refusals as failed tests.
+- name: Refuse settings that cannot work
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Try a user without a password
+      block:
+        - name: Use a user without a password
+          ansible.builtin.include_role:
+            name: lwojcik.msmtp
+          vars:
+            msmtp_host: "localhost"
+            msmtp_from: "server@example.com"
+            msmtp_user: "alerts"
+      rescue:
+        - name: Note that a user without a password was refused
+          ansible.builtin.set_fact:
+            refused_1: true
+
+    - name: Try a login without encryption
+      block:
+        - name: Use a login without encryption
+          ansible.builtin.include_role:
+            name: lwojcik.msmtp
+          vars:
+            msmtp_host: "localhost"
+            msmtp_from: "server@example.com"
+            msmtp_user: "alerts"
+            msmtp_password: "x"
+            msmtp_tls: "off"
+      rescue:
+        - name: Note that a login without encryption was refused
+          ansible.builtin.set_fact:
+            refused_2: true
+
+    - name: Try the mail command without sendmail
+      block:
+        - name: Use the mail command without sendmail
+          ansible.builtin.include_role:
+            name: lwojcik.msmtp
+          vars:
+            msmtp_host: "localhost"
+            msmtp_from: "server@example.com"
+            msmtp_sendmail: false
+            msmtp_mailx: true
+      rescue:
+        - name: Note that the mail command without sendmail was refused
+          ansible.builtin.set_fact:
+            refused_3: true
+
+    - name: Try an unknown kind of TLS
+      block:
+        - name: Use an unknown kind of TLS
+          ansible.builtin.include_role:
+            name: lwojcik.msmtp
+          vars:
+            msmtp_host: "localhost"
+            msmtp_from: "server@example.com"
+            msmtp_tls: "yes please"
+      rescue:
+        - name: Note that an unknown kind of TLS was refused
+          ansible.builtin.set_fact:
+            refused_4: true
+
+    - name: Try a sender with a space
+      block:
+        - name: Use a sender with a space
+          ansible.builtin.include_role:
+            name: lwojcik.msmtp
+          vars:
+            msmtp_host: "localhost"
+            msmtp_from: "the server@example.com"
+      rescue:
+        - name: Note that a sender with a space was refused
+          ansible.builtin.set_fact:
+            refused_5: true
+
+    - name: Try a host with a line break
+      block:
+        - name: Use a host with a line break
+          ansible.builtin.include_role:
+            name: lwojcik.msmtp
+          vars:
+            msmtp_host: "localhost\ntls off"
+            msmtp_from: "server@example.com"
+      rescue:
+        - name: Note that a host with a line break was refused
+          ansible.builtin.set_fact:
+            refused_6: true
+
+    - name: Try an alias with a line break
+      block:
+        - name: Use an alias with a line break
+          ansible.builtin.include_role:
+            name: lwojcik.msmtp
+          vars:
+            msmtp_host: "localhost"
+            msmtp_from: "server@example.com"
+            msmtp_aliases: {"root": "a@example.com\nx: y"}
+      rescue:
+        - name: Note that an alias with a line break was refused
+          ansible.builtin.set_fact:
+            refused_7: true
+
+    - name: Try a log file without a full path
+      block:
+        - name: Use a log file without a full path
+          ansible.builtin.include_role:
+            name: lwojcik.msmtp
+          vars:
+            msmtp_host: "localhost"
+            msmtp_from: "server@example.com"
+            msmtp_log: "msmtp.log"
+      rescue:
+        - name: Note that a log file without a full path was refused
+          ansible.builtin.set_fact:
+            refused_8: true
+
+    - name: Try a password with a line break
+      block:
+        - name: Use a password with a line break
+          ansible.builtin.include_role:
+            name: lwojcik.msmtp
+          vars:
+            msmtp_host: "localhost"
+            msmtp_from: "server@example.com"
+            msmtp_user: "alerts"
+            msmtp_password: "a\nauth off"
+      rescue:
+        - name: Note that a password with a line break was refused
+          ansible.builtin.set_fact:
+            refused_9: true
+
+    - name: Try a test address that looks like an option
+      block:
+        - name: Use a test address that looks like an option
+          ansible.builtin.include_role:
+            name: lwojcik.msmtp
+          vars:
+            msmtp_host: "localhost"
+            msmtp_from: "server@example.com"
+            msmtp_test_to: "--read-recipients"
+      rescue:
+        - name: Note that a test address that looks like an option was refused
+          ansible.builtin.set_fact:
+            refused_10: true
+
+    - name: Try a group name with a space
+      block:
+        - name: Use a group name with a space
+          ansible.builtin.include_role:
+            name: lwojcik.msmtp
+          vars:
+            msmtp_host: "localhost"
+            msmtp_from: "server@example.com"
+            msmtp_group: "mail users"
+      rescue:
+        - name: Note that a group name with a space was refused
+          ansible.builtin.set_fact:
+            refused_11: true
+
+    - name: Assert that all eleven were refused
+      ansible.builtin.assert:
+        that:
+          - refused_1 | default(false)
+          - refused_2 | default(false)
+          - refused_3 | default(false)
+          - refused_4 | default(false)
+          - refused_5 | default(false)
+          - refused_6 | default(false)
+          - refused_7 | default(false)
+          - refused_8 | default(false)
+          - refused_9 | default(false)
+          - refused_10 | default(false)
+          - refused_11 | default(false)

@@ -1,0 +1,44 @@
+---
+# The mark is written only after a test mail went out, so a failed test is tried again on the next
+# run, and a working one is not repeated until the settings or the recipient change.
+- name: Read the configuration's checksum
+  ansible.builtin.stat:
+    path: /etc/msmtprc
+  register: msmtp_config
+
+- name: Read the mark of the last test
+  ansible.builtin.slurp:
+    src: /var/lib/msmtp-tested
+  register: msmtp_mark
+  failed_when: false
+
+- name: Send a test mail
+  when: (msmtp_mark.content | default('') | b64decode | trim) != msmtp_config.stat.checksum ~ ' ' ~ msmtp_test_to
+  block:
+    - name: Send the test mail
+      ansible.builtin.command:
+        argv: [timeout, "90", msmtp, "--", "{{ msmtp_test_to }}"]
+        stdin: |
+          To: {{ msmtp_test_to }}
+          Subject: Mail is set up on {{ inventory_hostname }}
+
+          This server can send mail through {{ msmtp_host }}.
+      register: msmtp_sent
+      failed_when: false
+      changed_when: msmtp_sent.rc == 0
+
+    - name: Explain a failed test mail
+      ansible.builtin.fail:
+        msg: >-
+          The test mail could not be sent: {{ msmtp_sent.stderr | default('') | trim | truncate(600)
+          or 'msmtp gave up after 90 seconds' }} | Check msmtp_host, msmtp_port, msmtp_tls, the login
+          and that msmtp_from is a sender your provider accepts.
+      when: msmtp_sent.rc != 0
+
+    - name: Mark the settings as tested
+      ansible.builtin.copy:
+        dest: /var/lib/msmtp-tested
+        content: "{{ msmtp_config.stat.checksum }} {{ msmtp_test_to }}\n"
+        owner: root
+        group: root
+        mode: "0644"
